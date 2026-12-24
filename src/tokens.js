@@ -24,3 +24,22 @@ function tokenMatcher() {
     return matches;
   };
 }
+
+// A range in RTL prose is read from the right endpoint to the left. Preserve
+// source order, including intentionally descending ranges and attached units.
+function displayTokens(matches) {
+  return matches.flatMap(match => {
+    const value = match[0];
+    const dash = /[ \u00a0\u202f]?[-–—−][ \u00a0\u202f]?/u.exec(value);
+    if (!dash) return [match];
+    const next = dash.index + dash[0].length;
+    // A shared currency or percent sign belongs outside the pair. Leaving
+    // it in the base direction keeps it off the dash between the endpoints.
+    const prefix = value.match(/^[$€£¥₹][ \u00a0\u202f]?/u)?.[0].length || 0;
+    const suffix = value.match(/[ \u00a0\u202f]?[$€£¥₹%٪]$/u)?.[0].length || 0;
+    return [
+      { index: match.index + prefix, 0: value.slice(prefix, dash.index), endpoint: true },
+      { index: match.index + next, 0: value.slice(next, value.length - suffix), endpoint: true }
+    ];
+  });
+}

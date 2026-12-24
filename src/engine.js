@@ -1,5 +1,5 @@
 // Also passed as a standalone function to scripting.executeScript. Keep it self-contained.
-function applyMode(mode, expectedOrigin, fromStorage = false) {
+function applyMode(mode, expectedOrigin, fromStorage = false, draft = false) {
   if (globalThis.origin !== expectedOrigin || !/^https?:\/\//.test(expectedOrigin) ||
       document.contentType !== 'text/html') return null;
 
@@ -15,15 +15,15 @@ function applyMode(mode, expectedOrigin, fromStorage = false) {
 
   // Let the browser resolve each paragraph, including text streamed after activation.
   const protectedText = 'pre, code, kbd, samp, .code-block, .monaco-editor, .cm-editor, .CodeMirror, .ace_editor';
-  const skip = protectedText + ', bdi, bdo, svg, math, [contenteditable], [role="toolbar"], [role="button"], button, nav, ' +
-    'input[type="password"], input[type="email"], input[type="url"], input[type="tel"], select';
+  const protectedNodes = protectedText + ', bdi, bdo, svg, math, button, select';
+  const skip = protectedNodes + ', [role="toolbar"], [role="button"], nav, [contenteditable], ' +
+    '[role="textbox"], [role="searchbox"], input, textarea';
   // On an inline span, plaintext isolates that fragment from its siblings. Put it
   // on the paragraph instead, including unlabelled divs containing only phrasing content.
   const inline = 'span, strong, b, em, i, mark, small, u, s, del, ins, sup, sub, abbr, cite, time, a, font, big';
   const phrasing = inline + ', br, wbr, bdi, bdo, code, kbd, samp, img, ruby, q';
   const textDiv = 'div:not(:empty):not(:has(> :not(:is(' + phrasing + '))))';
   const paragraphs = 'p, li, dt, dd, h1, h2, h3, h4, h5, h6, blockquote, figcaption, caption, td, th, center, ' +
-    'textarea, input[type="text"], input[type="search"], input[name="q"]:not([type]), ' +
     'div:is([role="heading"],[role="paragraph"],[role="text"],[data-sfc-cp],[data-sncf],.VwiC3b,' +
     '[data-testid="tweetText"]), [data-message-author-role] div.whitespace-pre-wrap, ' +
     '.markdown > div, .prose > div, [data-is-streaming] > div';
@@ -39,7 +39,7 @@ function applyMode(mode, expectedOrigin, fromStorage = false) {
     eligible + ':not([dir]){unicode-bidi:normal!important}';
   const guard = ':is(' + protectedText + '){direction:ltr!important;text-align:left!important;unicode-bidi:isolate!important}';
 
-  // Undo only the previous session's formatting. Never rewrite text or markup.
+  // Undo the previous session, including any opt-in controls still owned by it.
   previous?.dispose?.();
   const oldSheet = previous?.sheet;
   let sheet = null;
@@ -62,8 +62,10 @@ function applyMode(mode, expectedOrigin, fromStorage = false) {
     if (original === null) root.removeAttribute('dir');
     else root.setAttribute('dir', original);
   }
-  const dispose = (mode === 'smart' || mode === 'deep') && document.createTreeWalker
-    ? watchParagraphs(mode, sheet, skip) : null;
-  globalThis.__smartRTL = { mode, sheet, original, forced, dispose };
+  const contextual = mode === 'smart' || mode === 'deep';
+  const marks = contextual && !fromStorage && draft === true;
+  const dispose = contextual && document.createTreeWalker
+    ? watchParagraphs(mode, sheet, skip, protectedNodes, marks) : null;
+  globalThis.__smartRTL = { mode, sheet, original, forced, dispose, marks };
   return mode;
 }

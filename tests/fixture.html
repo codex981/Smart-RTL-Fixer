@@ -5,6 +5,7 @@
 <script defer src="bidi.js"></script>
 <script defer src="context-check.js"></script>
 <script defer src="matrix.js"></script>
+<script defer src="editor-check.js"></script>
 <script defer src="fixture.js"></script>
 <h1>Smart RTL • Local test</h1>
 <p>Use Smart Fix. The next paragraph should start at the right, this one at the left.</p>
@@ -27,6 +28,9 @@
 <pre><code>const message = "مرحبا";</code></pre>
 <nav><p>عناصر التنقل تبقى كما هي</p></nav>
 <div contenteditable="true"><p>محرّر نصوص لا يغيّر الوضع الذكي محتواه</p></div>
+<button id="fields">Test visual correction in fields</button>
+<button id="marks">Test with Auto-fix mixed drafts enabled</button>
+<output id="fields-result"></output>
 <iframe title="Frame" src="/frame"></iframe>
 <iframe title="Inline frame" srcdoc="<p>إطار مضمّن بالعربية</p>"></iframe>
 <p>Choose a mode, then add text or measure insertion and layout. Reset should restore the original LTR document.</p>

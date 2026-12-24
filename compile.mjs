@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 // Include the fixed helpers at build time for both saved and one-shot actions.
 export async function compileEngine() {
   const [engine, ...modules] = await Promise.all(
-    ['engine', 'direction', 'tokens', 'context'].map(name =>
+    ['engine', 'direction', 'tokens', 'editors', 'context'].map(name =>
       readFile(new URL('./src/' + name + '.js', import.meta.url), 'utf8'))
   );
   const marker = '  // Include paragraph helpers here.';

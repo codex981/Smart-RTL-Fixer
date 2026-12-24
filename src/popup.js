@@ -10,6 +10,7 @@ const message = element('welcome-message');
 document.body.classList.toggle('setup', setupTab);
 const save = element('save-site');
 const auto = element('auto-apply');
+const draft = element('draft');
 let site = null;
 let mode = 'off';
 let notice = 'hint';
@@ -27,6 +28,8 @@ function translate(lang) {
   for (const button of choices) button.querySelector('span').textContent = t[button.dataset.mode];
   element('save-label').textContent = t.saveSite;
   element('auto-label').textContent = t.autoApply;
+  element('draft-label').textContent = t.draft;
+  element('draft-note').textContent = t.draftNote;
   document.querySelector('label[for=lang]').textContent = t.selectLang;
   element('saved-label').textContent = t.saved;
   for (const button of element('sites').querySelectorAll('button')) button.textContent = t.forget;
@@ -52,6 +55,10 @@ function render() {
   element('choices').disabled = busy || !site;
   save.disabled = busy || !site || (!save.checked && mode === 'off');
   auto.disabled = busy;
+  const contextual = mode === 'smart' || mode === 'deep';
+  element('draft-setting').hidden = !contextual;
+  draft.disabled = busy || !contextual;
+  if (!contextual) draft.checked = false;
   for (const button of choices) {
     button.setAttribute('aria-pressed', String(mode !== 'off' && button.dataset.mode === mode));
   }
@@ -114,9 +121,10 @@ async function openControls() {
     element('host').title = active.host;
     try {
       const [actual, values, enabled, granted] = await Promise.all([
-        currentMode(active), storage.get(active.key), registered(active), hasAccess(active)
+        currentMode(active, true), storage.get(active.key), registered(active), hasAccess(active)
       ]);
-      mode = actual;
+      mode = actual.mode;
+      draft.checked = actual.marks;
       save.checked = enabled && granted && modes.includes(values[active.key]);
       site = active;
     } catch { /* The browser may protect a store, PDF, or built-in page. */ }
@@ -143,7 +151,7 @@ async function update(operation) {
 for (const button of choices) {
   button.addEventListener('click', () => update(async () => {
     const next = button.dataset.mode;
-    await changePage(site, next);
+    await changePage(site, next, draft.checked);
     mode = next;
     if (mode === 'off' && save.checked) {
       await forget(site);
@@ -169,6 +177,12 @@ save.addEventListener('change', () => update(async () => {
     throw error;
   }
   await refreshSites();
+}));
+
+// A draft edit is an explicit choice for this document, never a saved-site default.
+draft.addEventListener('change', () => update(async () => {
+  try { await changePage(site, mode, draft.checked); }
+  catch (error) { draft.checked = !draft.checked; throw error; }
 }));
 
 auto.addEventListener('change', () => update(async () => {

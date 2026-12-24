@@ -1,7 +1,8 @@
 // Local to one isolated extension world and one document. Never retain text samples.
-function watchParagraphs(mode, sheet, protectedSelector) {
-  const skip = protectedSelector + ', script, style, noscript, template, input, textarea, option, ' +
-    '[hidden], [aria-hidden="true"], [role="textbox"], [role="menu"], [role="navigation"]';
+function watchParagraphs(mode, sheet, protectedSelector, protectedNodes, marks) {
+  const hidden = ', script, style, noscript, template, option, [hidden], [aria-hidden="true"], [contenteditable="false" i]';
+  const skip = protectedSelector + hidden + ', [role="menu"], [role="navigation"]';
+  const reject = protectedNodes + hidden;
   const candidate = 'p, li, dt, dd, h1, h2, h3, h4, h5, h6, td, th, caption, blockquote, figcaption, ' +
     'div, center, summary, address, [role="paragraph"], [role="heading"], [role="listitem"]' +
     (mode === 'deep' ? ', article, section, main' : '');
@@ -38,10 +39,11 @@ function watchParagraphs(mode, sheet, protectedSelector) {
   function groupFragments(sample, pieces) {
     // Group only whole, adjacent, passive fragments. Never clone the site's
     // elements, split links, or move a partial formatting subtree.
-    for (const match of findTokens(sample)) {
+    for (const match of displayTokens(findTokens(sample))) {
       const start = match.index, end = start + match[0].length;
       const run = pieces.filter(p => p.start >= start && p.end <= end);
-      if (run.length < 2 || run[0].start !== start || run.at(-1).end !== end) continue;
+      if (!run.length || (run.length === 1 && !match.endpoint) ||
+          run[0].start !== start || run.at(-1).end !== end) continue;
       const nodes = run.map(({node}) => {
         const parent = node.parentElement;
         return parent.childNodes.length === 1 && parent.matches('span,b,strong,i,em,font')
@@ -91,7 +93,7 @@ function watchParagraphs(mode, sheet, protectedSelector) {
   function isolateRanges(node) {
     if (!node.isConnected || !node.parentElement || node.parentElement.closest(skip + ', a, span[dir], strong[dir]') ||
         node.length > 768 || ranges.has(node) || document.getSelection()?.containsNode(node, true)) return;
-    const matches = findTokens(node.data);
+    const matches = displayTokens(findTokens(node.data));
     if (!matches.length) return;
     const parts = [];
     for (const match of matches.reverse()) {
@@ -114,7 +116,8 @@ function watchParagraphs(mode, sheet, protectedSelector) {
   }
   const pending = new Set();
   const subtrees = new Set();
-  let frame = 0, walker, prune = false;
+  let frame = 0, walker, initial, prune = false;
+  const editors = draftEditors(marks, findTokens, format, pending, subtrees, schedule, protectedNodes, sheet);
 
   function restore(el) {
     const old = styles.get(el);
@@ -128,29 +131,21 @@ function watchParagraphs(mode, sheet, protectedSelector) {
     if (!old.hadStyle && el.getAttribute('style') === '') el.removeAttribute('style');
   }
 
-  function format(el, direction) {
+  function format(el, direction, bidi = 'isolate') {
     const old = styles.get(el);
-    if (old?.direction === direction) return;
+    if (old?.direction === direction && old.bidi === bidi) return;
     restore(el);
     if (!direction) return;
-    const changes = { direction, 'unicode-bidi': 'isolate', 'text-align': 'start' };
+    const changes = { direction, 'unicode-bidi': bidi, 'text-align': 'start' };
     const properties = [];
-    styles.set(el, { direction, properties, hadStyle: el.hasAttribute('style') });
+    styles.set(el, { direction, bidi, properties, hadStyle: el.hasAttribute('style') });
     for (const [key, value] of Object.entries(changes)) {
       properties.push([key, el.style.getPropertyValue(key), el.style.getPropertyPriority(key), value]);
       el.style.setProperty(key, value, 'important');
     }
   }
 
-  function inspect(block) {
-    const declared = block.getAttribute('dir')?.toLowerCase();
-    const fixed = declared === 'rtl' || declared === 'ltr';
-    const respect = mode === 'smart' && fixed && !(block.closest(answer) ||
-      (claude && block.matches('p,li,td,th,h1,h2,h3,h4,h5,h6,blockquote,[role="paragraph"]')));
-    if (!block.isConnected || !block.style || block.closest(skip)) {
-      restore(block);
-      return;
-    }
+  function readParagraph(block) {
     let sample = '', count = 0, lead = false;
     const pieces = [];
     // Walk only inline descendants. A page shell must not inherit a child's language.
@@ -176,6 +171,22 @@ function watchParagraphs(mode, sheet, protectedSelector) {
       }
     }
     collect(block, 0);
+    return { sample, lead, pieces };
+  }
+
+  function inspect(block) {
+    if (!block.isConnected || !block.style) { restore(block); return; }
+    if (block.closest(skip)) {
+      const host = block.closest(editors.selector);
+      if (host) editors.inspect(block, host, () => readParagraph(block));
+      else restore(block);
+      return;
+    }
+    const declared = block.getAttribute('dir')?.toLowerCase();
+    const fixed = declared === 'rtl' || declared === 'ltr';
+    const respect = mode === 'smart' && fixed && !(block.closest(answer) ||
+      (claude && block.matches('p,li,td,th,h1,h2,h3,h4,h5,h6,blockquote,[role="paragraph"]')));
+    const { sample, lead, pieces } = readParagraph(block);
     // Keep independent lines on native plaintext if their bases disagree.
     let result = paragraphDirection(sample, lead);
     if (sample.includes('\u2029')) {
@@ -203,9 +214,10 @@ function watchParagraphs(mode, sheet, protectedSelector) {
       if (record.type === 'characterData') stable.delete(record.target);
       const el = record.target.nodeType === 1 ? record.target : record.target.parentElement;
       const group = groups.size && el?.closest('bdi');
-      const block = el?.closest(candidate);
+      const block = el?.closest(candidate + ', ' + editors.selector);
       if (group && groups.has(group)) ungroup(group);
       if (block) pending.add(block);
+      if (record.type === 'childList') editors.changed(el?.closest(editors.selector));
       if (record.type === 'attributes') {
         subtrees.add(el);
         prune = true;
@@ -218,7 +230,7 @@ function watchParagraphs(mode, sheet, protectedSelector) {
 
   function observe(root) {
     observer.observe(root, { childList: true, characterData: true, subtree: true,
-      attributes: true, attributeFilter: ['dir', 'contenteditable', 'hidden', 'aria-hidden'] });
+      attributes: true, attributeFilter: ['dir', 'contenteditable', 'hidden', 'aria-hidden', 'type', 'readonly', 'autocomplete'] });
   }
   function removeShadow(root) {
     root.adoptedStyleSheets = root.adoptedStyleSheets.filter(s => s !== sheet);
@@ -232,7 +244,7 @@ function watchParagraphs(mode, sheet, protectedSelector) {
       observe(shadow);
       for (const child of shadow.children) subtrees.add(child);
     }
-    if (el.matches(candidate)) inspect(el);
+    if (el.matches(candidate) || editors.isField(el)) inspect(el);
   }
   function take(set) {
     const value = set.values().next().value;
@@ -249,30 +261,43 @@ function watchParagraphs(mode, sheet, protectedSelector) {
       prune = false;
       for (const group of groups) if (!group.isConnected || group.parentElement?.closest(skip)) ungroup(group);
       for (const node of ranges.keys()) if (!node.isConnected || node.parentElement?.closest(skip)) release(node);
-      for (const el of styles.keys()) if (!el.isConnected || el.closest(skip)) restore(el);
+      editors.prune();
+      for (const el of styles.keys()) if (!el.isConnected || el.closest(reject)) restore(el);
       for (const shadow of shadows) if (!shadow.host.isConnected) removeShadow(shadow);
     }
     // One initial traversal, then only changed paragraphs and inserted subtrees.
     for (let i = 0; i < 600; i++) {
-      if (pending.size) inspect(take(pending));
+      // New replies and edits should not wait behind the initial history scan.
+      if (stable.size && i % 8 === 7) isolateRanges(take(stable));
+      else if (pending.size) inspect(take(pending));
       else if (walker) {
         const el = walker.nextNode();
         if (el) visit(el);
         else walker = null;
       } else if (subtrees.size) {
         const el = take(subtrees);
-        if (el.isConnected && !el.closest(skip)) {
+        if (el.isConnected && !el.closest(reject)) {
           visit(el);
           if (el.firstElementChild) {
             walker = document.createTreeWalker(el, NodeFilter.SHOW_ELEMENT, {
-              acceptNode: node => node.matches(skip) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT
+              acceptNode: node => node.matches(reject) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT
             });
+            if (el === document.documentElement) {
+              initial = walker;
+              walker = null;
+            }
           }
         }
       } else if (stable.size) isolateRanges(take(stable));
-      else return;
+      else if (initial) {
+        const el = initial.nextNode();
+        if (el) visit(el);
+        else initial = null;
+      }
+      else { editors.flush(); editors.settled(); return; }
       if (i % 16 === 15 && performance.now() >= deadline) break;
     }
+    editors.flush();
     schedule();
   }
 
@@ -282,6 +307,7 @@ function watchParagraphs(mode, sheet, protectedSelector) {
   return () => {
     observer.disconnect();
     cancelAnimationFrame(frame);
+    editors.dispose();
     for (const group of groups) ungroup(group);
     for (const source of ranges.keys()) release(source);
     for (const el of styles.keys()) restore(el);

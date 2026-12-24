@@ -74,7 +74,9 @@ async function verifyContext(mode) {
     box.append(streaming, editable, code, price, untouched);
     document.body.append(box);
     await waitForLayout();
-    if (price.textContent !== raw || price.querySelectorAll('bdi[dir=ltr]').length !== 2) problems.push('numeric ranges');
+    const ends = [...price.querySelectorAll('bdi[dir=ltr]')];
+    if (price.textContent !== raw || ends.map(el => el.textContent).join('|') !== '10,000|14,000|20|40' ||
+        ends[0].getBoundingClientRect().left <= ends[1].getBoundingClientRect().left) problems.push('numeric ranges');
     if (untouched.querySelector('bdi')) problems.push('date or identifier');
     price.firstChild.appendData(' تحديث جديد.');
     await waitForLayout();
@@ -87,7 +89,10 @@ async function verifyContext(mode) {
     streaming.lastChild.data = ' is ready again.';
     await waitForLayout();
     if (streaming.hasAttribute('style')) problems.push('stale inline override');
-    for (const node of [editable, code]) if (node.hasAttribute('style')) problems.push(node.localName + ' protected');
+    if (code.hasAttribute('style') || editable.textContent !== 'Studio' + arabic ||
+        editable.firstChild.localName !== 'strong' || getComputedStyle(editable).direction !== 'rtl') {
+      problems.push('code and editor integrity');
+    }
     function positions(node) {
       const rect = node.getBoundingClientRect();
       const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);

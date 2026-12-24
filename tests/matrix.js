@@ -1,5 +1,5 @@
 // The oracle is hand-directed native HTML. Never call the production classifier here.
-// Each token delimited by |...| has a known logical LTR order, including Arabic digits.
+// In RTL prose |...| delimits either one LTR run or two endpoints read from the right.
 async function verifyMatrix(mode, seed = 23017) {
   const cases = [], failed = [], byGroup = {};
   const add = (group, text, shape = 'plain', dir = 'rtl', width = 434) =>
@@ -126,14 +126,24 @@ async function verifyMatrix(mode, seed = 23017) {
             dst.append(span);
           }
         } else {
-          const token = document.createElement('bdi');
-          token.dir = 'ltr';
-          token.style.setProperty('unicode-bidi', 'isolate-override', 'important');
-          token.textContent = value;
-          dst.append(token);
+          const parts = /\p{Nd} *[-−–—] *\p{Nd}/u.test(value) ? value.split(/( *[-−–—] *)/) : [value];
+          for (const [i, text] of parts.entries()) {
+            if (i === 1) { dst.append(text); continue; }
+            const token = document.createElement('bdi');
+            token.dir = 'ltr';
+            token.style.setProperty('unicode-bidi', 'isolate-override', 'important');
+            const prefix = parts.length === 3 && !i && /^[$€£¥₹]/.test(text) ? text[0] : '';
+            const suffix = i === 2 && /[$€£¥₹%٪]$/.test(text) ? text.at(-1) : '';
+            token.textContent = text.slice(prefix.length, text.length - suffix.length);
+            dst.append(prefix, token, suffix);
+          }
         }
       }
     }
+    // Joining reference strings removes artificial DOM boundaries at "%" and
+    // "$". Firefox reports a different vertical font box before ⟩ when a
+    // reference-only text node ends at that symbol. Keep the 1px tolerance.
+    if (reference) node.normalize();
     root.append(node);
     return node;
   }

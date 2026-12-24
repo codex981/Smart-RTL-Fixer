@@ -13,22 +13,26 @@ function siteFor(tab) {
     id: 'rtl-' + encodeURIComponent(host), pattern: host + '/*' };
 }
 
-async function currentMode(site) {
+async function currentMode(site, details = false) {
   const [top] = await api.scripting.executeScript({
     target: { tabId: site.tabId },
-    func: origin => globalThis.origin === origin && document.contentType === 'text/html'
-      ? globalThis.__smartRTL?.mode ?? 'off' : null,
-    args: [site.origin]
+    func: (origin, detailed) => {
+      if (globalThis.origin !== origin || document.contentType !== 'text/html') return null;
+      const state = globalThis.__smartRTL;
+      const mode = state?.mode ?? 'off';
+      return detailed ? { mode, marks: state?.marks === true } : mode;
+    },
+    args: [site.origin, details]
   });
-  const mode = top?.result;
+  const mode = details ? top?.result?.mode : top?.result;
   if (mode !== 'off' && !modes.includes(mode)) throw new Error('Unavailable page');
-  return mode;
+  return top.result;
 }
 
-async function changePage(site, mode) {
+async function changePage(site, mode, marks = false) {
   if (mode !== 'off' && !modes.includes(mode)) throw new Error('Invalid mode');
   const request = { target: { tabId: site.tabId, allFrames: true },
-    func: applyMode, args: [mode, site.origin] };
+    func: applyMode, args: [mode, site.origin, false, marks] };
   let results;
   try {
     results = await api.scripting.executeScript(request);

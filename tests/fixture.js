@@ -1,4 +1,11 @@
 const box = document.querySelector('article');
+for (const id of ['fields','marks']) {
+  document.getElementById(id).onclick = async () => {
+    const {count, failures} = await verifyEditors(id === 'marks');
+    document.getElementById('fields-result').value = (count - failures.length) + '/' + count +
+      (failures.length ? ' • ' + failures.join(', ') : ' ✓');
+  };
+}
 for (const mode of ['smart', 'deep']) {
   document.getElementById('matrix-' + mode).onclick = async () => {
     const output = document.getElementById('matrix-result');

@@ -90,12 +90,25 @@ test('the startup read is per-host, can be paused and never overwrites a manual 
   }
 });
 
-test('bounded local inspection, no full text extraction, polling, page events or network calls', () => {
+test('draft changes require an explicit choice for the current document and a contextual mode', () => {
+  for (const [mode, stored, optIn, expected] of [
+    ['smart', false, true, true], ['deep', false, true, true], ['rtl', false, true, false],
+    ['smart', true, true, false], ['deep', false, false, false], ['smart', false, 'true', false]
+  ]) {
+    const { context, set } = page();
+    context.applyMode(mode, origin, stored, optIn);
+    assert.equal(context.__smartRTL.marks, expected);
+    set('off');
+    assert.equal(context.__smartRTL.marks, false);
+  }
+});
+
+test('bounded local inspection, no full text extraction, polling, page messages or network calls', () => {
   const content = compiled + source('startup');
   assert.doesNotMatch(content, /innerHTML|innerText|textContent|querySelectorAll|getElementById|setInterval|setTimeout|postMessage/);
   assert.match(content, /observer\.disconnect\(\)/);
   assert.match(content, /substringData\(0, 768 - sample.length\)/);
-  for (const name of ['engine', 'context', 'direction', 'tokens', 'startup', 'sites', 'popup', 'i18n', 'install']) {
+  for (const name of ['engine', 'context', 'editors', 'direction', 'tokens', 'startup', 'sites', 'popup', 'i18n', 'install']) {
     assert.doesNotMatch(source(name), /\b(fetch|XMLHttpRequest|WebSocket|sendBeacon|eval)\b/);
   }
 });

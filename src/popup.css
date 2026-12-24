@@ -63,7 +63,9 @@ input { appearance: none; width: 34px; height: 20px; border-radius: 12px; margin
 input::before { content: ""; display: block; height: 14px; width: 14px; background: white; border-radius: 50%; }
 input:checked { background: #08856c; }
 input:checked::before { margin-inline-start: auto; }
-#status { color: var(--muted); margin: 6px 0 0; font-size: 12px; }
+#status, #draft-note { color: var(--muted); margin: 6px 0 0; font-size: 12px; }
+#draft-note { margin: 0 0 6px; line-height: 1.45; }
+#draft-setting { border-bottom: 1px solid var(--line); padding-bottom: 3px; margin-bottom: 4px; }
 #status.error { color: var(--error); }
 @media (forced-colors: active) {
   input { appearance: auto; }

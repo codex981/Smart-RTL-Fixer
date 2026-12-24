@@ -1,5 +1,7 @@
 const translations = {
   "en": {
+    "draft": "Auto-fix mixed drafts",
+    "draftNote": "Adds invisible direction marks that may be copied or sent. This page only, until reload.",
     "settings": "Settings",
     "saved": "Saved sites",
     "forget": "Forget",
@@ -21,6 +23,8 @@ const translations = {
     "error": "Could not save or apply. Reopen and try again."
   },
   "ar": {
+    "draft": "إصلاح المسودات المختلطة تلقائيًا",
+    "draftNote": "يضيف علامات اتجاه خفية قد تُنسخ أو تُرسل مع النص. لهذه الصفحة حتى إعادة تحميلها.",
     "settings": "الإعدادات",
     "saved": "المواقع المحفوظة",
     "forget": "إلغاء الحفظ",
@@ -42,6 +46,8 @@ const translations = {
     "error": "تعذّر الحفظ أو التطبيق. أعد فتح الإضافة وحاول مجددًا."
   },
   "he": {
+    "draft": "תיקון אוטומטי לטיוטות מעורבות",
+    "draftNote": "סימני כיוון נסתרים עשויים להישלח או להיות מועתקים עם הטקסט. רק עד טעינה מחדש של הדף.",
     "settings": "הגדרות",
     "saved": "אתרים שמורים",
     "forget": "הסרה",
@@ -63,6 +69,8 @@ const translations = {
     "error": "הפעולה נכשלה. נסו שוב."
   },
   "fa": {
+    "draft": "اصلاح خودکار متن‌های ترکیبی",
+    "draftNote": "نشانه‌های نامرئی جهت ممکن است با متن کپی یا ارسال شوند. فقط تا بارگذاری مجدد این صفحه.",
     "settings": "تنظیمات",
     "saved": "سایت‌های ذخیره‌شده",
     "forget": "حذف",
@@ -84,6 +92,8 @@ const translations = {
     "error": "عملیات انجام نشد. دوباره تلاش کنید."
   },
   "ur": {
+    "draft": "ملے جلے متن کی خودکار درستگی",
+    "draftNote": "سمت کے پوشیدہ نشانات متن کے ساتھ نقل یا ارسال ہو سکتے ہیں۔ صرف اس صفحے کو دوبارہ لوڈ کرنے تک۔",
     "settings": "ترتیبات",
     "saved": "محفوظ سائٹس",
     "forget": "حذف کریں",
@@ -105,6 +115,8 @@ const translations = {
     "error": "عمل ناکام ہوا۔ دوبارہ کوشش کریں۔"
   },
   "ku": {
+    "draft": "چاککردنی خۆکاری دەقی تێکەڵ",
+    "draftNote": "نیشانە نادیارەکانی ئاراستە لەگەڵ دەقەکە کۆپی یان دەنێردرێن. تەنها تا نوێکردنەوەی ئەم پەڕەیە.",
     "settings": "ڕێکخستنەکان",
     "saved": "ماڵپەڕە پاشەکەوتکراوەکان",
     "forget": "سڕینەوە",
@@ -126,6 +138,8 @@ const translations = {
     "error": "سەرکەوتوو نەبوو. دووبارە هەوڵ بدەوە."
   },
   "az": {
+    "draft": "Qarışıq mətni avtomatik düzəlt",
+    "draftNote": "Görünməz istiqamət işarələri mətnlə birlikdə köçürülə və ya göndərilə bilər. Yalnız bu səhifə yenilənənədək.",
     "settings": "Parametrlər",
     "saved": "Saxlanmış saytlar",
     "forget": "Sil",
@@ -147,6 +161,8 @@ const translations = {
     "error": "Xəta baş verdi. Yenidən cəhd edin."
   },
   "dv": {
+    "draft": "މިކްސް ޓެކްސްޓް އޮޓޯއިން ރަނގަޅުކުރޭ",
+    "draftNote": "ނުފެންނަ ދިމާގެ ފާހަގަތައް ޓެކްސްޓާއެކު ކޮޕީވެ ފޮނުވިދާނެ. މި ޕޭޖް ރިލޯޑްކުރަންދެން.",
     "settings": "ސެޓިންގްސް",
     "saved": "ސޭވްކުރި ސައިޓްތައް",
     "forget": "ފޮހެލާ",
@@ -168,6 +184,8 @@ const translations = {
     "error": "އަލުން މަސައްކަތް ކުރޭ."
   },
   "arc": {
+    "draft": "ܬܘܪܨܐ ܐܬܘܡܛܝܐ ܕܟܬܒܐ ܚܠܝܛܐ",
+    "draftNote": "ܪ̈ܘܫܡܐ ܟܣ̈ܝܐ ܕܓܒܐ ܡܨܝܢ ܕܢܬܢܣܟܘܢ ܐܘ ܢܫܬܕܪܘܢ ܥܡ ܟܬܒܐ. ܥܕ ܚܘܕܬܐ ܕܦܐܬܐ.",
     "settings": "ܛܘܝܒ̈ܐ",
     "saved": "ܫܘܦ̈ܐ ܢܛܝܪ̈ܐ",
     "forget": "ܥܒܪ",
