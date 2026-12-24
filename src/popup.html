@@ -11,6 +11,14 @@
   <script defer src="popup.js"></script>
 </head>
 <body>
+  <main id="welcome" hidden>
+    <img src="icon48.png" width="44" height="44" alt="">
+    <div class="brand" dir="ltr">Smart RTL Fixer</div>
+    <h1 id="choose-title"></h1>
+    <div id="languages" role="group" aria-labelledby="choose-title"></div>
+    <p id="welcome-message" role="status" hidden></p>
+  </main>
+  <div id="controls" hidden>
   <header>
     <img width="32" height="32" src="icon48.png" alt="">
     <div class="title">
@@ -58,5 +66,6 @@
     <label><span id="auto-label"></span><input id="auto-apply" type="checkbox" role="switch" disabled></label>
   </footer>
   <p id="status" role="status"></p>
+  </div>
 </body>
 </html>

@@ -3,11 +3,12 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const base = JSON.parse(await readFile(root + 'src/manifest.json', 'utf8'));
-const files = ['engine.js', 'startup.js', 'sites.js', 'popup.html', 'popup.css', 'popup.js',
+const files = ['engine.js', 'startup.js', 'sites.js', 'install.js', 'popup.html', 'popup.css', 'popup.js',
   'i18n.js', ...Object.values(base.icons)];
 const targets = {
-  chromium: { minimum_chrome_version: '119' },
+  chromium: { minimum_chrome_version: '119', background: { service_worker: 'install.js' } },
   firefox: {
+    background: { scripts: ['install.js'] },
     browser_specific_settings: {
       gecko: {
         id: 'smart-rtl-preview@codex981.github.io',

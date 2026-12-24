@@ -3,6 +3,11 @@
 const element = id => document.getElementById(id);
 const choices = document.querySelectorAll('[data-mode]');
 const language = element('lang');
+const setupTab = location.hash === '#setup';
+const welcome = element('welcome');
+const languageList = element('languages');
+const message = element('welcome-message');
+document.body.classList.toggle('setup', setupTab);
 const save = element('save-site');
 const auto = element('auto-apply');
 let site = null;
@@ -17,6 +22,7 @@ function translate(lang) {
   language.value = lang;
   document.documentElement.lang = lang === 'ku' ? 'ckb' : lang;
   document.documentElement.dir = ['ar', 'he', 'fa', 'ur', 'ku', 'dv', 'arc'].includes(lang) ? 'rtl' : 'ltr';
+  element('choose-title').textContent = t.selectLang;
   document.querySelector('legend').textContent = t.title;
   for (const button of choices) button.querySelector('span').textContent = t[button.dataset.mode];
   element('save-label').textContent = t.saveSite;
@@ -51,12 +57,56 @@ function render() {
   }
 }
 
+function showLanguages(selected) {
+  welcome.hidden = false;
+  if (!languageList.childElementCount) {
+    for (const option of language.options) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = option.textContent;
+      button.lang = option.value === 'ku' ? 'ckb' : option.value;
+      button.dir = 'auto';
+      button.value = option.value;
+      button.addEventListener('click', async () => {
+        if (busy) return;
+        busy = true;
+        try {
+          await storage.set({ appLang: option.value });
+          translate(option.value);
+          if (setupTab) showLanguages(option.value);
+          else await openControls();
+        } catch {
+          message.textContent = t.error;
+          message.hidden = false;
+        } finally { busy = false; render(); }
+      });
+      languageList.append(button);
+    }
+  }
+  for (const button of languageList.children) {
+    button.setAttribute('aria-pressed', String(button.value === selected));
+  }
+  message.hidden = !selected;
+  message.textContent = selected ? t.ready : '';
+}
+
 async function initialize() {
   const prefs = await storage.get(['appLang', 'appTheme', 'autoApply']);
   const locale = navigator.language.split('-')[0];
-  translate(prefs.appLang || (locale === 'ckb' ? 'ku' : locale));
+  const selected = Object.hasOwn(translations, prefs.appLang) ? prefs.appLang : null;
+  translate(selected || (locale === 'ckb' ? 'ku' : locale));
   setTheme(prefs.appTheme ? prefs.appTheme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches);
   auto.checked = prefs.autoApply !== false;
+  if (setupTab || !selected) {
+    showLanguages(selected);
+    return;
+  }
+  await openControls();
+}
+
+async function openControls() {
+  welcome.hidden = true;
+  element('controls').hidden = false;
   const [tab] = await api.tabs.query({ active: true, currentWindow: true });
   const active = siteFor(tab);
   if (active) {
@@ -171,4 +221,10 @@ element('theme').addEventListener('click', () => {
 });
 
 translate('en');
-initialize().catch(() => showNotice('error'));
+initialize().catch(() => {
+  if (element('controls').hidden) {
+    showLanguages(null);
+    message.textContent = t.error;
+    message.hidden = false;
+  } else showNotice('error');
+});

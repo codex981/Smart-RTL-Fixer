@@ -13,18 +13,27 @@ function applyMode(mode, expectedOrigin, fromStorage = false) {
 
   // Let the browser resolve each paragraph, including text streamed after activation.
   const protectedText = 'pre, code, kbd, samp, .code-block, .monaco-editor, .cm-editor, .CodeMirror, .ace_editor';
-  const skip = protectedText + ', bdi, bdo, svg, math, [contenteditable], [role="toolbar"], button, nav, ' +
+  const skip = protectedText + ', bdi, bdo, svg, math, [contenteditable], [role="toolbar"], [role="button"], button, nav, ' +
     'input[type="password"], input[type="email"], input[type="url"], input[type="tel"], select';
-  const smart = 'p, li, dt, dd, h1, h2, h3, h4, h5, h6, blockquote, figcaption, caption, td, th, ' +
+  // On an inline span, plaintext isolates that fragment from its siblings. Put it
+  // on the paragraph instead, including unlabelled divs containing only phrasing content.
+  const inline = 'span, strong, b, em, i, mark, small, u, s, del, ins, sup, sub, abbr, cite, time, a';
+  const phrasing = inline + ', br, wbr, bdi, bdo, code, kbd, samp, img, ruby, q';
+  const textDiv = 'div:not(:empty):not(:has(> :not(:is(' + phrasing + '))))';
+  const paragraphs = 'p, li, dt, dd, h1, h2, h3, h4, h5, h6, blockquote, figcaption, caption, td, th, ' +
     'textarea, input[type="text"], input[type="search"], input[name="q"]:not([type]), ' +
-    '[role="heading"], [role="paragraph"], [data-message-author-role] .whitespace-pre-wrap, ' +
-    '.markdown > div, .prose > div, [data-is-streaming] > div, [data-testid="tweetText"], ' +
-    '#search [data-sncf], #search .VwiC3b, #search [role="text"], [data-sfc-cp] > span';
-  const extra = ', div, article, main, section, summary, address, label, [role="article"], [role="listitem"]';
-  const bidi = ':where(' + smart + (mode === 'deep' ? extra : '') + ')' +
-    ':not(:is(' + skip + '), :is(' + skip + ') *)' +
-    (mode === 'smart' ? ':not([dir])' : '') +
-    '{unicode-bidi:plaintext!important;text-align:start!important}';
+    'div:is([role="heading"],[role="paragraph"],[role="text"],[data-sfc-cp],[data-sncf],.VwiC3b,' +
+    '[data-testid="tweetText"]), [data-message-author-role] div.whitespace-pre-wrap, ' +
+    '.markdown > div, .prose > div, [data-is-streaming] > div';
+  const extra = 'div, article, main, section, summary, address, [role="article"], [role="listitem"]';
+  const eligible = ':not(:is(' + skip + '), :is(' + skip + ') *)';
+  const blocks = ':where(' + paragraphs + ', ' + (mode === 'deep' ? extra : textDiv) + ')' +
+    eligible + (mode === 'smart' ? ':not([dir="ltr" i],[dir="rtl" i])' : '');
+  const bidi = blocks + '{unicode-bidi:plaintext!important;text-align:start!important}' +
+    // Restore continuity if a search result stylesheet isolates ordinary emphasis or spans.
+    // Deliberate direction boundaries (dir, bdi, bdo) and code retain their semantics.
+    ':where([data-sfc-cp], [data-sncf], #search, [data-hveid]) :where(' + inline + ')' +
+    eligible + ':not([dir]){unicode-bidi:normal!important}';
   const guard = ':is(' + protectedText + '){direction:ltr!important;text-align:left!important;unicode-bidi:isolate!important}';
 
   // Only remove a sheet we created. No page IDs, text, markup or inline styles are touched.

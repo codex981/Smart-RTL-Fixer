@@ -96,12 +96,28 @@ test('retry the top document if a browser rejects the all-frames request', async
   await assert.rejects(ctx.changePage(site, 'rtl'), /Page changed/);
 });
 
-test('runtime has no required host access, background worker or static content scripts', () => {
+test('runtime has no required host access or static content scripts', () => {
   const manifest = JSON.parse(source('manifest.json'));
   assert.deepEqual(manifest.permissions.sort(), ['activeTab', 'scripting', 'storage']);
   assert.deepEqual(manifest.optional_host_permissions.sort(), ['http://*/*', 'https://*/*']);
-  for (const prop of ['host_permissions', 'background', 'content_scripts', 'externally_connectable']) {
+  for (const prop of ['host_permissions', 'content_scripts', 'externally_connectable']) {
     assert.equal(prop in manifest, false);
+  }
+});
+
+test('the language tab opens only for a new installation without a preference', async () => {
+  for (const [reason, appLang, count] of [['install', undefined, 1], ['install', 'ar', 0],
+      ['update', undefined, 0], ['browser_update', 'en', 0]]) {
+    let listener;
+    const tabs = [];
+    const api = {
+      runtime: { onInstalled: { addListener(fn) { listener = fn; } }, getURL: path => 'local/' + path },
+      storage: { local: { get: async () => ({ appLang }) } },
+      tabs: { create({ url }) { tabs.push(url); } }
+    };
+    vm.runInNewContext(source('install.js'), { chrome: api });
+    await listener({ reason });
+    assert.deepEqual(tabs, count ? ['local/popup.html#setup'] : []);
   }
 });
 

@@ -7,9 +7,9 @@ const server = createServer((req, res) => {
   res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'none'; script-src 'self'; frame-src 'self'");
   if (req.url === '/') return res.end(html);
   if (req.url === '/frame') return res.end('<!doctype html><p>تجربة في إطار داخلي 123</p>');
-  if (req.url === '/fixture.js') {
+  if (req.url === '/fixture.js' || req.url === '/bidi.js') {
     res.setHeader('Content-Type', 'text/javascript; charset=utf-8');
-    return res.end(readFileSync(new URL('./fixture.js', import.meta.url)));
+    return res.end(readFileSync(new URL('.' + req.url, import.meta.url)));
   }
   res.writeHead(404).end();
 });

@@ -2,11 +2,15 @@
 <html lang="en" dir="ltr">
 <meta charset="utf-8">
 <title>Smart RTL • Local test</title>
+<script defer src="bidi.js"></script>
 <script defer src="fixture.js"></script>
 <h1>Smart RTL • Local test</h1>
 <p>Use Smart Fix. The next paragraph should start at the right, this one at the left.</p>
 <p id="smart-fix" lang="ar">مرحبًا بالعالم! رسالة مختلطة فيها English و 123.</p>
-<div id="deep-fix" lang="ar">جرّب الإصلاح العميق لتغيير محاذاة هذه الحاوية.</div>
+<div id="deep-fix" data-sfc-cp lang="ar"><span>يعني مصطلح </span><strong>Additional Usable PCIe Lanes from Motherboard</strong><span> هو </span><strong>عدد مسارات التوسعة الإضافية التي توفرها شريحة اللوحة الأم (Chipset) وحدها</strong><span>، بعيداً عن المسارات القادمة مباشرة من المعالج.</span></div>
+<div lang="ar">تُستخدم هذه المسارات لتشغيل القطع والمنافذ الإضافية في جهازك مثل<span>:</span></div>
+<button id="verify">Check text order and punctuation</button>
+<output id="result"></output>
 <p dir="ltr">اتجاه صريح من الصفحة يجب أن يبقى في الوضع الذكي.</p>
 <pre><code>const message = "مرحبا";</code></pre>
 <nav><p>عناصر التنقل تبقى كما هي</p></nav>

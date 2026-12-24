@@ -1,4 +1,9 @@
 const box = document.querySelector('article');
+document.getElementById('verify').onclick = () => {
+  const { count, failures } = verifyParagraphs();
+  document.getElementById('result').value = (count - failures.length) + '/' + count +
+    (failures.length ? ' • ' + failures.join(', ') : ' ✓');
+};
 document.getElementById('append').onclick = () => {
   const paragraph = document.createElement('p');
   paragraph.textContent = 'هذه فقرة عربية جديدة 123 hello';
