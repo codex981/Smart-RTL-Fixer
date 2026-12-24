@@ -1,6 +1,13 @@
 const box = document.querySelector('article');
-document.getElementById('verify').onclick = () => {
-  const { count, failures } = verifyParagraphs();
+for (const mode of ['smart', 'deep']) {
+  document.getElementById('context-' + mode).onclick = async () => {
+    const { count, failures } = await verifyContext(mode);
+    document.getElementById('context-result').value = (count - failures.length) + '/' + count +
+      (failures.length ? ' • ' + failures.join(', ') : ' ✓');
+  };
+}
+document.getElementById('verify').onclick = async () => {
+  const { count, failures } = await verifyParagraphs();
   document.getElementById('result').value = (count - failures.length) + '/' + count +
     (failures.length ? ' • ' + failures.join(', ') : ' ✓');
 };

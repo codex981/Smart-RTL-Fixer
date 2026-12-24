@@ -1,6 +1,6 @@
 // Run only in the local fixture. Compare glyph positions with a native reference
 // paragraph, including line breaks, delimiters, and the two sides of a bold run.
-function verifyParagraphs() {
+async function verifyParagraphs() {
   const samples = [
     ['ar', 'rtl', 'يعني مصطلح ', 'Additional Usable PCIe Lanes from Motherboard', ' هو ',
       'عدد مسارات التوسعة الإضافية التي توفرها شريحة اللوحة الأم (Chipset) وحدها',
@@ -69,6 +69,7 @@ function verifyParagraphs() {
         cases.push({name: lang + '-' + index + '/' + shape, pair});
       }
     }
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     const range = document.createRange();
     function positions({block, nodes}) {
       const base = block.getBoundingClientRect();

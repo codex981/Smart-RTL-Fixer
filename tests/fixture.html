@@ -3,6 +3,7 @@
 <meta charset="utf-8">
 <title>Smart RTL • Local test</title>
 <script defer src="bidi.js"></script>
+<script defer src="context-check.js"></script>
 <script defer src="fixture.js"></script>
 <h1>Smart RTL • Local test</h1>
 <p>Use Smart Fix. The next paragraph should start at the right, this one at the left.</p>
@@ -11,6 +12,12 @@
 <div lang="ar">تُستخدم هذه المسارات لتشغيل القطع والمنافذ الإضافية في جهازك مثل<span>:</span></div>
 <button id="verify">Check text order and punctuation</button>
 <output id="result"></output>
+<p dir="auto"><strong>Mac Studio</strong> بشريحة M3 Ultra هو أحد الخيارات المناسبة لهذا الاستخدام:</p>
+<div class="font-claude-response"><p><strong>DGX Spark</strong> — هذا الجهاز مناسب لأعمال كثيرة في المنزل.</p></div>
+<p><strong>مرحبا</strong> is a common greeting in Arabic.</p>
+<button id="context-smart">Verify Smart context</button>
+<button id="context-deep">Verify Deep context</button>
+<output id="context-result"></output>
 <p dir="ltr">اتجاه صريح من الصفحة يجب أن يبقى في الوضع الذكي.</p>
 <pre><code>const message = "مرحبا";</code></pre>
 <nav><p>عناصر التنقل تبقى كما هي</p></nav>

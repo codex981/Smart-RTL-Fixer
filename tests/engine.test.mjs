@@ -2,6 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { compileEngine } from '../compile.mjs';
+
+const compiled = await compileEngine();
 
 const source = name => readFileSync(new URL('../src/' + name + '.js', import.meta.url), 'utf8');
 const origin = 'https://chat.example';
@@ -18,7 +21,7 @@ function page(initial = null) {
   const context = vm.createContext({
     origin, document, URL, CSSStyleSheet: class { replaceSync(css) { this.css = css; } }
   });
-  vm.runInContext(source('engine'), context);
+  vm.runInContext(compiled, context);
   return { context, document, root, hostSheet, set: mode => context.applyMode(mode, origin) };
 }
 
@@ -87,10 +90,12 @@ test('the startup read is per-host, can be paused and never overwrites a manual 
   }
 });
 
-test('no page scanning, page event channels, timers or network calls in runtime JS', () => {
-  const content = source('engine') + source('startup');
-  assert.doesNotMatch(content, /innerHTML|textContent|querySelector|getElementById|MutationObserver|setInterval|setTimeout|postMessage/);
-  for (const name of ['engine', 'startup', 'sites', 'popup', 'i18n']) {
+test('bounded local inspection, no full text extraction, polling, page events or network calls', () => {
+  const content = compiled + source('startup');
+  assert.doesNotMatch(content, /innerHTML|innerText|textContent|querySelectorAll|getElementById|setInterval|setTimeout|postMessage/);
+  assert.match(content, /observer\.disconnect\(\)/);
+  assert.match(content, /substringData\(0, 768 - sample.length\)/);
+  for (const name of ['engine', 'context', 'direction', 'startup', 'sites', 'popup', 'i18n', 'install']) {
     assert.doesNotMatch(source(name), /\b(fetch|XMLHttpRequest|WebSocket|sendBeacon|eval)\b/);
   }
 });

@@ -1,6 +1,6 @@
 # Smart RTL Fixer • Preview
 
-Read Arabic, Hebrew, Persian and other right-to-left text alongside left-to-right text. This branch builds two Manifest V3 extensions from one source directory. [Arabic review and test results](REVIEW.ar.md).
+Read Arabic, Hebrew, Persian and other right-to-left text alongside left-to-right text. This branch builds two Manifest V3 extensions from one source directory. [Arabic review and test results](REVIEW.ar.md). See [the regression log](REGRESSIONS.md) and [maintenance instructions](AGENTS.md).
 
 ## Try it
 
@@ -34,14 +34,15 @@ An ordinary selection lasts for the current document. **Save for this site** ask
 
 - [activeTab](https://developer.chrome.com/docs/extensions/develop/concepts/activeTab) and [scripting](https://developer.chrome.com/docs/extensions/reference/api/scripting) let the popup check the current mode and apply changes after the user invokes it. There is no permanent all-sites grant at installation.
 - [Optional host permissions](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/manifest.json/optional_host_permissions) cover HTTP and HTTPS. Each save requests one scheme and exact hostname, including all ports, without subdomains. A [registered script](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/scripting/RegisteredContentScript) runs on matching documents and eligible frames, including when that site is embedded elsewhere. A paused rule still reads its local flag but makes no formatting changes.
-- Local storage holds language, theme, the global switch and saved host/mode pairs. No page text, URL paths, queries or browsing logs are saved. No network requests, telemetry, remote code, DOM scans or polling. A background installation listener opens a local language picker on first install. The content script reads the root direction and manages one stylesheet per document. Undo does not delete site elements.
-- Manual changes target accessible frames of the same origin. If a browser rejects a request across frames, the top document is retried. Browsers restrict privileged pages, some stores and PDF viewers. Cross-origin frames, new frames after a one-time click, shadow roots, non-HTML documents and site-specific CSS are potential limits. Safari and mobile support have not been verified.
+- Local storage holds language, theme, the global switch and saved host/mode pairs. No page text, URL paths, queries or browsing logs are saved. No network requests, telemetry, remote code or polling. The background installation listener opens a local language picker on first install.
+- When Smart or Deep is active, the extension makes one incremental pass through eligible elements and samples up to 768 UTF-16 units and 64 inline nodes per paragraph locally. It uses a [MutationObserver](https://developer.mozilla.org/en-US/docs/Web/API/MutationObserver/observe) for changing text and inserted subtrees. Scope includes discoverable open shadow roots. Reset disconnects observers, removes owned styles and rejoins intact number fragments.
+- Manual changes target accessible frames of the same origin. If a browser rejects a request across frames, the top document is retried. Browsers restrict privileged pages, some stores and PDF viewers. Cross-origin frames, new frames after a one-time click, closed or late-attached shadow roots, non-HTML documents and site-specific CSS are potential limits. Safari and mobile support have not been verified.
 
 ## Mixed text regression tests
 
-Version 2.1.0 applies [CSS paragraph direction](https://www.w3.org/TR/css-writing-modes-3/#unicode-bidi) to the surrounding text block. Isolating every inline fragment breaks the context needed by the [Unicode bidirectional algorithm](https://unicode.org/reports/tr9/). The browser uses the first strong character in each paragraph and resolves punctuation in context. This is independent of the UI language. Explicit inline direction boundaries remain in place.
+Version 2.2.0 adds context to the [native paragraph rules](https://www.w3.org/TR/css-writing-modes-3/#unicode-bidi). [Unicode first-strong direction](https://unicode.org/reports/tr9/) is useful for most text. For a Latin brand followed by a clearly Arabic sentence, or the reverse case, a sample of the surrounding words can provide a better paragraph direction. Short or ambiguous lines can still be misclassified. The popup language never selects the page direction. Some numeric ranges use temporary bdi wrappers to preserve endpoint order without hidden characters.
 
-Run `node tests/serve.mjs`, open the reported local URL, choose Smart Fix and click **Check text order and punctuation**. Repeat with Deep Fix. Expect 52/52 in each mode. The fixture compares glyph positions for 13 samples in four markup variants against explicitly directed references. The test-only code is excluded from both builds.
+Run `node tests/serve.mjs`. Open the local URL, choose Smart Fix, then run **Check text order and punctuation** and **Verify Smart context**. Switch to Deep Fix and repeat with **Verify Deep context**. Expect 52/52 and 21/21 in each mode. The page compares glyph positions with native references and exercises streaming, numeric ranges, explicit CSS, older markup, lists and an open shadow root. Test-only code is excluded from both builds.
 
 ## Maintenance
 

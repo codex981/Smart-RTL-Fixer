@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Smart RTL Fixer • Preview",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Read mixed RTL and LTR text, protect code blocks, and remember a direction only on sites you choose.",
   "permissions": ["activeTab", "scripting", "storage"],
   "optional_host_permissions": ["https://*/*", "http://*/*"],

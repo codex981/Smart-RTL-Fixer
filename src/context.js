@@ -1,0 +1,227 @@
+// Local to one isolated extension world and one document. Never retain text samples.
+function watchParagraphs(mode, sheet, protectedSelector) {
+  const skip = protectedSelector + ', script, style, noscript, template, input, textarea, option, ' +
+    '[hidden], [aria-hidden="true"], [role="textbox"], [role="menu"], [role="navigation"]';
+  const candidate = 'p, li, dt, dd, h1, h2, h3, h4, h5, h6, td, th, caption, blockquote, figcaption, ' +
+    'div, center, summary, address, [role="paragraph"], [role="heading"], [role="listitem"]' +
+    (mode === 'deep' ? ', article, section, main' : '');
+  const inline = 'span, b, strong, i, em, mark, small, u, s, del, ins, sup, sub, abbr, cite, time, a, font, big, q';
+  const styles = new Map();
+  const shadows = new Set();
+  // Western ranges containing a dash can display in reverse order in RTL prose.
+  // Isolate whole expressions only, excluding phone numbers, dates and identifiers.
+  const range = /(?<![\p{L}\p{N}.,/+–—-])(?:[$€£¥₹] ?)?\d{1,12}(?:[.,]\d{1,6}){0,4} ?[–—-] ?\d{1,12}(?:[.,]\d{1,6}){0,4}(?: ?[%$€£¥₹])?(?![\p{L}\p{N}/–—-]|[.,]\d)/gu;
+  const ranges = new Map();
+  const stable = new Set();
+  const fragmentOwners = new WeakMap();
+
+  function release(source, previous = null) {
+    const item = ranges.get(source);
+    if (!item) return;
+    item.changes.disconnect();
+    ranges.delete(source);
+    let next = source.nextSibling;
+    const intact = item.parts.every(part => {
+      if (next !== part || (part.nodeType === 1 && (part.childNodes.length !== 1 || part.firstChild.nodeType !== 3))) return false;
+      next = next.nextSibling;
+      return true;
+    });
+    if (intact && !item.edited) {
+      // A renderer may overwrite the original text node or append a new chunk
+      // to it. For an append, rejoin the split text before the incoming chunk.
+      const tail = item.parts.map(part => part.nodeType === 3 ? part.data : part.firstChild.data).join('');
+      if (previous === null) source.appendData(tail);
+      else if (previous && source.data.startsWith(previous) && !source.data.startsWith(tail, previous.length)) {
+        source.insertData(previous.length, tail);
+      }
+      for (const part of item.parts) part.remove();
+    } else {
+      // Do not discard independent edits made to a fragment by the page.
+      for (const part of item.parts) {
+        if (part.nodeType === 1 && part.parentNode) part.replaceWith(...part.childNodes);
+      }
+    }
+  }
+
+  function isolateRanges(node) {
+    if (!node.isConnected || !node.parentElement || node.parentElement.closest(skip + ', a, span[dir], strong[dir]') ||
+        node.length > 768 || ranges.has(node) || document.getSelection()?.containsNode(node, true)) return;
+    const matches = Array.from(node.data.matchAll(range)).slice(0, 4);
+    if (!matches.length) return;
+    const parts = [];
+    for (const match of matches.reverse()) {
+      const after = node.splitText(match.index + match[0].length);
+      const value = node.splitText(match.index);
+      const isolate = document.createElement('bdi');
+      isolate.dir = 'ltr';
+      value.replaceWith(isolate);
+      isolate.append(value);
+      parts.unshift(isolate, after);
+    }
+    // Request an old value only for this short, split text node, never a page tree.
+    const changes = new MutationObserver(records => release(node, records[0].oldValue));
+    changes.observe(node, { characterData: true, characterDataOldValue: true });
+    const item = { parts, changes };
+    ranges.set(node, item);
+    for (const part of parts) {
+      fragmentOwners.set(part, item);
+      if (part.firstChild) fragmentOwners.set(part.firstChild, item);
+    }
+  }
+  const pending = new Set();
+  const subtrees = new Set();
+  let frame = 0, walker, prune = false;
+
+  function restore(el) {
+    const old = styles.get(el);
+    if (!old) return;
+    styles.delete(el);
+    for (const [key, value, priority, applied] of old.properties) {
+      if (el.style.getPropertyValue(key) === applied && el.style.getPropertyPriority(key) === 'important') {
+        el.style.setProperty(key, value, priority);
+      }
+    }
+    if (!old.hadStyle && el.getAttribute('style') === '') el.removeAttribute('style');
+  }
+
+  function format(el, direction) {
+    const old = styles.get(el);
+    if (old?.direction === direction) return;
+    restore(el);
+    if (!direction) return;
+    const changes = { direction, 'unicode-bidi': 'isolate', 'text-align': 'start' };
+    const properties = [];
+    styles.set(el, { direction, properties, hadStyle: el.hasAttribute('style') });
+    for (const [key, value] of Object.entries(changes)) {
+      properties.push([key, el.style.getPropertyValue(key), el.style.getPropertyPriority(key), value]);
+      el.style.setProperty(key, value, 'important');
+    }
+  }
+
+  function inspect(block) {
+    if (!block.isConnected || !block.style || block.closest(skip) ||
+        (mode === 'smart' && /^(rtl|ltr)$/i.test(block.getAttribute('dir')))) {
+      restore(block);
+      return;
+    }
+    let sample = '', count = 0, lead = false, multiline = false;
+    const numeric = [];
+    // Walk only inline descendants. A page shell must not inherit a child's language.
+    function collect(parent, depth) {
+      for (let node = parent.firstChild; node && sample.length < 768 && ++count <= 64; node = node.nextSibling) {
+        if (node.nodeType === 3) {
+          const fragment = node.substringData(0, 768 - sample.length);
+          sample += fragment;
+          if (/\d ?[–—-] ?\d/.test(fragment)) numeric.push(node);
+        } else if (node.nodeType === 1) {
+          if (node.localName === 'br') { multiline = true; return; }
+          if (!node.matches(inline) || node.matches(skip) || node.hasAttribute('dir')) {
+            sample += ' ';
+            continue;
+          }
+          if (depth < 10) {
+            if ((node.localName === 'strong' || node.localName === 'b') && !sample.trim()) lead = true;
+            collect(node, depth + 1);
+          }
+        }
+      }
+    }
+    collect(block, 0);
+    // Leave independent lines to native plaintext. Override only mixed paragraphs,
+    // list markers, or a conflicting legacy alignment, not every text element.
+    const result = !multiline && paragraphDirection(sample, lead);
+    if (result?.direction === 'rtl') for (const node of numeric) stable.add(node);
+    const conflict = block.localName === 'li' || block.hasAttribute('align') ||
+      block.hasAttribute('dir') || block.style.getPropertyPriority('direction') ||
+      block.style.getPropertyPriority('text-align');
+    format(block, result && (result.mixed || conflict) ? result.direction : null);
+  }
+
+  const observer = new MutationObserver(records => {
+    for (const record of records) {
+      const owner = fragmentOwners.get(record.target);
+      if (owner && (record.type === 'characterData' || record.removedNodes.length)) owner.edited = true;
+      if (record.type === 'characterData') stable.delete(record.target);
+      const el = record.target.nodeType === 1 ? record.target : record.target.parentElement;
+      const block = el?.closest(candidate);
+      if (block) pending.add(block);
+      if (record.type === 'attributes') {
+        subtrees.add(el);
+        prune = true;
+      }
+      for (const node of record.addedNodes) if (node.nodeType === 1) subtrees.add(node);
+      if (record.removedNodes.length) prune = true;
+    }
+    schedule();
+  });
+
+  function observe(root) {
+    observer.observe(root, { childList: true, characterData: true, subtree: true,
+      attributes: true, attributeFilter: ['dir', 'contenteditable', 'hidden', 'aria-hidden'] });
+  }
+  function removeShadow(root) {
+    root.adoptedStyleSheets = root.adoptedStyleSheets.filter(s => s !== sheet);
+    shadows.delete(root);
+  }
+  function visit(el) {
+    const shadow = el.shadowRoot;
+    if (shadow && !shadows.has(shadow)) {
+      shadow.adoptedStyleSheets = [...shadow.adoptedStyleSheets, sheet];
+      shadows.add(shadow);
+      observe(shadow);
+      for (const child of shadow.children) subtrees.add(child);
+    }
+    if (el.matches(candidate)) inspect(el);
+  }
+  function take(set) {
+    const value = set.values().next().value;
+    set.delete(value);
+    return value;
+  }
+  function schedule() {
+    if (!frame) frame = requestAnimationFrame(flush);
+  }
+  function flush() {
+    frame = 0;
+    const deadline = performance.now() + 5;
+    if (prune) {
+      prune = false;
+      for (const node of ranges.keys()) if (!node.isConnected || node.parentElement?.closest(skip)) release(node);
+      for (const el of styles.keys()) if (!el.isConnected || el.closest(skip)) restore(el);
+      for (const shadow of shadows) if (!shadow.host.isConnected) removeShadow(shadow);
+    }
+    // One initial traversal, then only changed paragraphs and inserted subtrees.
+    for (let i = 0; i < 600; i++) {
+      if (pending.size) inspect(take(pending));
+      else if (walker) {
+        const el = walker.nextNode();
+        if (el) visit(el);
+        else walker = null;
+      } else if (subtrees.size) {
+        const el = take(subtrees);
+        if (el.isConnected && !el.closest(skip)) {
+          visit(el);
+          if (el.firstElementChild) {
+            walker = document.createTreeWalker(el, NodeFilter.SHOW_ELEMENT, {
+              acceptNode: node => node.matches(skip) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT
+            });
+          }
+        }
+      } else if (stable.size) isolateRanges(take(stable));
+      else return;
+      if (i % 16 === 15 && performance.now() >= deadline) break;
+    }
+    schedule();
+  }
+
+  observe(document);
+  subtrees.add(document.documentElement);
+  schedule();
+  return () => {
+    observer.disconnect();
+    cancelAnimationFrame(frame);
+    for (const source of ranges.keys()) release(source);
+    for (const el of styles.keys()) restore(el);
+    for (const shadow of shadows) removeShadow(shadow);
+  };
+}

@@ -3,6 +3,8 @@ function applyMode(mode, expectedOrigin, fromStorage = false) {
   if (globalThis.origin !== expectedOrigin || !/^https?:\/\//.test(expectedOrigin) ||
       document.contentType !== 'text/html') return null;
 
+  // Include paragraph helpers here.
+
   const previous = globalThis.__smartRTL;
   if (fromStorage && previous) return previous.mode; // a manual action won the startup race
   if (!['rtl', 'ltr', 'auto', 'smart', 'deep', 'off'].includes(mode)) return null;
@@ -17,10 +19,10 @@ function applyMode(mode, expectedOrigin, fromStorage = false) {
     'input[type="password"], input[type="email"], input[type="url"], input[type="tel"], select';
   // On an inline span, plaintext isolates that fragment from its siblings. Put it
   // on the paragraph instead, including unlabelled divs containing only phrasing content.
-  const inline = 'span, strong, b, em, i, mark, small, u, s, del, ins, sup, sub, abbr, cite, time, a';
+  const inline = 'span, strong, b, em, i, mark, small, u, s, del, ins, sup, sub, abbr, cite, time, a, font, big';
   const phrasing = inline + ', br, wbr, bdi, bdo, code, kbd, samp, img, ruby, q';
   const textDiv = 'div:not(:empty):not(:has(> :not(:is(' + phrasing + '))))';
-  const paragraphs = 'p, li, dt, dd, h1, h2, h3, h4, h5, h6, blockquote, figcaption, caption, td, th, ' +
+  const paragraphs = 'p, li, dt, dd, h1, h2, h3, h4, h5, h6, blockquote, figcaption, caption, td, th, center, ' +
     'textarea, input[type="text"], input[type="search"], input[name="q"]:not([type]), ' +
     'div:is([role="heading"],[role="paragraph"],[role="text"],[data-sfc-cp],[data-sncf],.VwiC3b,' +
     '[data-testid="tweetText"]), [data-message-author-role] div.whitespace-pre-wrap, ' +
@@ -32,11 +34,13 @@ function applyMode(mode, expectedOrigin, fromStorage = false) {
   const bidi = blocks + '{unicode-bidi:plaintext!important;text-align:start!important}' +
     // Restore continuity if a search result stylesheet isolates ordinary emphasis or spans.
     // Deliberate direction boundaries (dir, bdi, bdo) and code retain their semantics.
-    ':where([data-sfc-cp], [data-sncf], #search, [data-hveid]) :where(' + inline + ')' +
+    ':where(p,li,td,th,blockquote,[role="paragraph"],.markdown,.prose,.font-claude-response,' +
+    '[data-sfc-cp], [data-sncf], #search, [data-hveid]) :where(' + inline + ')' +
     eligible + ':not([dir]){unicode-bidi:normal!important}';
   const guard = ':is(' + protectedText + '){direction:ltr!important;text-align:left!important;unicode-bidi:isolate!important}';
 
-  // Only remove a sheet we created. No page IDs, text, markup or inline styles are touched.
+  // Undo only the previous session's formatting. Never rewrite text or markup.
+  previous?.dispose?.();
   const oldSheet = previous?.sheet;
   let sheet = null;
   if (mode !== 'off') {
@@ -58,6 +62,8 @@ function applyMode(mode, expectedOrigin, fromStorage = false) {
     if (original === null) root.removeAttribute('dir');
     else root.setAttribute('dir', original);
   }
-  globalThis.__smartRTL = { mode, sheet, original, forced };
+  const dispose = (mode === 'smart' || mode === 'deep') && document.createTreeWalker
+    ? watchParagraphs(mode, sheet, skip) : null;
+  globalThis.__smartRTL = { mode, sheet, original, forced, dispose };
   return mode;
 }
