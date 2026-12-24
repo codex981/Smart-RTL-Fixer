@@ -1,0 +1,4 @@
+/rtl-ltr-switcher-chromium/
+/rtl-ltr-switcher-firefox/
+*.zip
+node_modules/

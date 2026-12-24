@@ -1,55 +1,42 @@
-# 🌐 Web Page Fixer: RTL/LTR (Smart RTL for LLMs)
+# Smart RTL Fixer • Preview
 
-A powerful, privacy-first, zero-lag browser extension designed to fix Right-to-Left (RTL) text formatting (Arabic, Hebrew, Persian) on modern AI streaming platforms like LM Arena, ChatGPT, Claude, and Google AI Studio. 
+Read Arabic, Hebrew, Persian and other right-to-left text alongside left-to-right text. This branch builds two Manifest V3 extensions from one source directory. [Arabic review and test results](REVIEW.ar.md).
 
-Powered by Manifest V3, this extension effortlessly handles deeply nested React Virtual DOMs, dynamic streaming chunks, and iframe injections without breaking native layouts or draining CPU performance.
+## Try it
 
----
+Use Node.js 22 or newer. No package installation or runtime dependencies are needed.
 
-## ✨ Core Features
-- **Smart RTL Mode:** Dynamically forces `dir="auto"` specifically on chat bubbles and paragraphs, letting the browser naturally align mixed RTL/LTR text without altering the root `<html>` direction.
-- **Code Block Immunity:** 🛡️ Strictly protects `<pre>` and `<code>` blocks, ensuring your syntax highlighting and left-to-right code alignments remain perfectly intact.
-- **Extreme Performance:** Implements a highly optimized 250ms debounced `MutationObserver`. It waits for React/Gradio to finish rapidly streaming text chunks before safely sweeping the DOM, saving your CPU and battery from infinite render loops.
-- **Edge & Safari Iframe Support:** Utilizes `match_about_blank` and localized fallback intervals to ensure the extension reliably docks into deeply nested, `about:blank` streaming side-by-side iframes (crucial for LM Arena).
-- **Zero-Layout Breakage:** Aggressively untangles stubborn CSS frameworks (like Tailwind `.prose`) using nuclear specificity so sidebars, absolute buttons, and flex row margins don't overlap when flipped.
+```sh
+node build.mjs
+node --test
+```
 
----
+- **Chromium 119+** — Open the browser’s extensions page and enable Developer mode. Choose **Load unpacked** and select `rtl-ltr-switcher-chromium`. Chrome, Edge and Brave use this build.
+- **Firefox 142+ desktop** — Open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on**, and select `rtl-ltr-switcher-firefox/manifest.json`. Temporary installations end when Firefox closes.
 
-## 🛡️ Absolute Transparency & Permissions
-We believe in 100% open-source transparency. **This extension collects ZERO user data, runs no analytics, and connects to NO external servers.**
+The build directories are generated and ignored by Git. When using a prebuilt ZIP, extract it and select the directory containing its manifest. Keep this preview in its own directory. A separate Firefox ID avoids replacing the existing add-on. Disable the other copy on a test page if both try to control its direction.
 
-To function seamlessly, the extension requires the following permissions in `manifest.json`:
-- `"storage"`: Used exclusively and locally on your machine to save your toggle preference (RTL/LTR/Smart) per website domain.
+## Controls
 
----
+| Mode | Effect |
+| --- | --- |
+| Smart Fix | Applies browser-native paragraph direction to reading text and common text/search fields. Skips direct `dir` overrides, navigation, buttons, rich editors and code. |
+| Deep Fix | Extends paragraph handling to generic containers and elements with an explicit direction. Try it on stubborn pages. It can change alignment in complex layouts. |
+| Right to left / Left to right | Sets the document direction. This can also mirror page layout. |
+| Auto direction | Sets the root to HTML `dir="auto"`. Individual paragraphs may still need Smart Fix. |
+| Reset site | Restores the previous root direction if the extension still controls it, removes the extension stylesheet and forgets an active saved setting. |
 
-## 💻 Tech Stack
-- **JavaScript (Vanilla JS):** Zero external libraries. Pure, lightning-fast DOM manipulation.
-- **Manifest V3:** The latest, most secure standard for browser extensions.
-- **CSS3:** Nuclear-specificity injection to override rigid framework alignments.
+An ordinary selection lasts for the current document. **Save for this site** asks for access to the displayed host and remembers subsequent choices. Turning it off leaves the current appearance until reset or reload. The global **Apply saved modes on load** switch affects future loads. The globe opens language settings and the list of saved sites, where you can remove a rule without revisiting the site. The moon toggles the theme.
 
----
+## Access and privacy
 
-## 🚀 Installation Guide (Manual Sideloading)
+- [activeTab](https://developer.chrome.com/docs/extensions/develop/concepts/activeTab) and [scripting](https://developer.chrome.com/docs/extensions/reference/api/scripting) let the popup check the current mode and apply changes after the user invokes it. There is no permanent all-sites grant at installation.
+- [Optional host permissions](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/manifest.json/optional_host_permissions) cover HTTP and HTTPS. Each save requests one scheme and exact hostname, including all ports, without subdomains. A [registered script](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/scripting/RegisteredContentScript) runs on matching documents and eligible frames, including when that site is embedded elsewhere. A paused rule still reads its local flag but makes no formatting changes.
+- Local storage holds language, theme, the global switch and saved host/mode pairs. No page text, URL paths, queries or browsing logs are saved. No network requests, telemetry, remote code, background process, DOM scans or polling. The script reads the root direction and manages one stylesheet per document. Undo does not delete site elements.
+- Manual changes target accessible frames of the same origin. If a browser rejects a request across frames, the top document is retried. Browsers restrict privileged pages, some stores and PDF viewers. Cross-origin frames, new frames after a one-time click, shadow roots, non-HTML documents and site-specific CSS are potential limits. Safari and mobile support have not been verified.
 
-Currently, the extension is awaiting review on the official Chrome Web Store and Firefox Add-ons store. In the meantime, you can easily install it locally!
+## Maintenance
 
-### For Google Chrome, Microsoft Edge, & Brave:
-1. Download this repository as a `.zip` file and extract it to a folder on your computer.
-2. Open your browser and navigate to the Extensions page (`chrome://extensions/` or `edge://extensions/`).
-3. Enable **"Developer mode"** (usually a toggle in the top right corner).
-4. Click the **"Load unpacked"** button.
-5. Select the extracted `rtl-ltr-switcher-chromium` folder.
-6. The extension is installed! Pin it to your toolbar for easy access.
+Edit `src/`, then build and test again. The automatic and manual paths share `engine.js`. Test in clean profiles before release, including a real permission prompt, a restart with a saved host and the checks in [the fixture](tests/fixture.html). Keep the original store identity and signing process for any future update. Review migration from legacy `siteSettings` separately. This preview neither imports old grants nor upgrades an existing installation.
 
-### For Mozilla Firefox:
-1. Download this repository as a `.zip` file and extract it.
-2. Open Firefox and navigate to `about:debugging#/runtime/this-firefox`.
-3. Click **"Load Temporary Add-on..."**.
-4. Select the `manifest.json` file inside the `rtl-ltr-switcher-firefox` folder.
-5. The extensions is now active and ready to use! *(Note: Temporary add-ons in Firefox must be re-loaded if you restart the browser).*
-
----
-
-## 🤝 Contributing
-Developers are highly encouraged to review the code, suggest optimizations, or submit Pull Requests! Feel free to open an issue if you discover a layout that breaks our DOM parser.
+MIT license. See [LICENSE](LICENSE).

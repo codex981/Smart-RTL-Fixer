@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<meta charset="utf-8">
+<title>Smart RTL • Local test</title>
+<script defer src="fixture.js"></script>
+<h1>Smart RTL • Local test</h1>
+<p>Use Smart Fix. The next paragraph should start at the right, this one at the left.</p>
+<p id="smart-fix" lang="ar">مرحبًا بالعالم! رسالة مختلطة فيها English و 123.</p>
+<div id="deep-fix" lang="ar">جرّب الإصلاح العميق لتغيير محاذاة هذه الحاوية.</div>
+<p dir="ltr">اتجاه صريح من الصفحة يجب أن يبقى في الوضع الذكي.</p>
+<pre><code>const message = "مرحبا";</code></pre>
+<nav><p>عناصر التنقل تبقى كما هي</p></nav>
+<div contenteditable="true"><p>محرّر نصوص لا يغيّر الوضع الذكي محتواه</p></div>
+<iframe title="Frame" src="/frame"></iframe>
+<iframe title="Inline frame" srcdoc="<p>إطار مضمّن بالعربية</p>"></iframe>
+<p>Choose a mode, then add text or measure insertion and layout. Reset should restore the original LTR document.</p>
+<button id="append">Add Arabic paragraph</button>
+<button id="measure">Measure 1,000 paragraphs</button>
+<output id="timing"></output>
+<article></article>
+</html>

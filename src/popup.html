@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Smart RTL Fixer</title>
+  <link rel="stylesheet" href="popup.css">
+  <script defer src="i18n.js"></script>
+  <script defer src="engine.js"></script>
+  <script defer src="sites.js"></script>
+  <script defer src="popup.js"></script>
+</head>
+<body>
+  <header>
+    <img width="32" height="32" src="icon48.png" alt="">
+    <div class="title">
+      <h1>Smart RTL Fixer</h1>
+      <bdi id="host" dir="ltr"></bdi>
+    </div>
+    <button id="theme" class="icon" aria-label="Theme">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14A9 9 0 1 1 10 3.5 7.5 7.5 0 0 0 20.5 14Z"/></svg>
+    </button>
+    <button id="settings" class="icon" aria-label="Settings" aria-expanded="false" aria-controls="language saved">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5.5 5.2 5.5 12.8 0 18-5.5-5.2-5.5-12.8 0-18Z"/></svg>
+    </button>
+  </header>
+  <section id="language" hidden>
+    <label for="lang"></label>
+    <select id="lang">
+      <option value="ar">العربية</option>
+      <option value="arc">ܐܪܡܝܐ</option>
+      <option value="az">Azərbaycan</option>
+      <option value="dv">ދިވެހި</option>
+      <option value="he">עברית</option>
+      <option value="ku">کوردی</option>
+      <option value="fa">فارسی</option>
+      <option value="ur">اردو</option>
+      <option value="en">English</option>
+    </select>
+  </section>
+  <section id="saved" hidden>
+    <h2 id="saved-label"></h2>
+    <ul id="sites"></ul>
+  </section>
+  <fieldset id="choices" disabled>
+    <legend></legend>
+    <div class="grid">
+      <button data-mode="smart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 3 2.3 6.7L19 12l-6.7 2.3L10 21l-2.3-6.7L1 12l6.7-2.3Z M19 2v6m-3-3h6"/></svg><span></span></button>
+      <button data-mode="deep"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 10 5-10 5L2 8Zm-10 9 10 5 10-5M2 16l10 5 10-5"/></svg><span></span></button>
+      <button data-mode="rtl"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 12h13M12 18h9M6 10l-3 2 3 2"/></svg><span></span></button>
+      <button data-mode="ltr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h13M3 18h9M18 10l3 2-3 2"/></svg><span></span></button>
+      <button data-mode="auto"><span></span></button>
+      <button data-mode="off"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v6h6M4 10a8 8 0 1 1 1 7"/></svg><span></span></button>
+    </div>
+  </fieldset>
+  <footer>
+    <label><span id="save-label"></span><input id="save-site" type="checkbox" role="switch" disabled></label>
+    <label><span id="auto-label"></span><input id="auto-apply" type="checkbox" role="switch" disabled></label>
+  </footer>
+  <p id="status" role="status"></p>
+</body>
+</html>
