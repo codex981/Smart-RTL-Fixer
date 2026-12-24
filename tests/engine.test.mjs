@@ -95,7 +95,7 @@ test('bounded local inspection, no full text extraction, polling, page events or
   assert.doesNotMatch(content, /innerHTML|innerText|textContent|querySelectorAll|getElementById|setInterval|setTimeout|postMessage/);
   assert.match(content, /observer\.disconnect\(\)/);
   assert.match(content, /substringData\(0, 768 - sample.length\)/);
-  for (const name of ['engine', 'context', 'direction', 'startup', 'sites', 'popup', 'i18n', 'install']) {
+  for (const name of ['engine', 'context', 'direction', 'tokens', 'startup', 'sites', 'popup', 'i18n', 'install']) {
     assert.doesNotMatch(source(name), /\b(fetch|XMLHttpRequest|WebSocket|sendBeacon|eval)\b/);
   }
 });

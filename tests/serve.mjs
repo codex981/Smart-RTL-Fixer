@@ -7,7 +7,7 @@ const server = createServer((req, res) => {
   res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'none'; script-src 'self'; frame-src 'self'");
   if (req.url === '/') return res.end(html);
   if (req.url === '/frame') return res.end('<!doctype html><p>تجربة في إطار داخلي 123</p>');
-  if (['/fixture.js', '/bidi.js', '/context-check.js'].includes(req.url)) {
+  if (['/fixture.js', '/bidi.js', '/context-check.js', '/matrix.js'].includes(req.url)) {
     res.setHeader('Content-Type', 'text/javascript; charset=utf-8');
     return res.end(readFileSync(new URL('.' + req.url, import.meta.url)));
   }

@@ -1,5 +1,12 @@
 const box = document.querySelector('article');
 for (const mode of ['smart', 'deep']) {
+  document.getElementById('matrix-' + mode).onclick = async () => {
+    const output = document.getElementById('matrix-result');
+    output.value = 'Running…';
+    const { count, failed } = await verifyMatrix(mode);
+    output.value = (count - failed.length) + '/' + count +
+      (failed.length ? ' • cases ' + failed.map(row => row[0]).join(', ') : ' ✓');
+  };
   document.getElementById('context-' + mode).onclick = async () => {
     const { count, failures } = await verifyContext(mode);
     document.getElementById('context-result').value = (count - failures.length) + '/' + count +

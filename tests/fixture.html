@@ -4,6 +4,7 @@
 <title>Smart RTL • Local test</title>
 <script defer src="bidi.js"></script>
 <script defer src="context-check.js"></script>
+<script defer src="matrix.js"></script>
 <script defer src="fixture.js"></script>
 <h1>Smart RTL • Local test</h1>
 <p>Use Smart Fix. The next paragraph should start at the right, this one at the left.</p>
@@ -18,6 +19,10 @@
 <button id="context-smart">Verify Smart context</button>
 <button id="context-deep">Verify Deep context</button>
 <output id="context-result"></output>
+<p>Run the mixed-script matrix after choosing a mode in the extension. The test compares character positions with independent reference lines.</p>
+<button id="matrix-smart">Check Smart matrix</button>
+<button id="matrix-deep">Check Deep matrix</button>
+<output id="matrix-result"></output>
 <p dir="ltr">اتجاه صريح من الصفحة يجب أن يبقى في الوضع الذكي.</p>
 <pre><code>const message = "مرحبا";</code></pre>
 <nav><p>عناصر التنقل تبقى كما هي</p></nav>

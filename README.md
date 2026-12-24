@@ -22,7 +22,7 @@ On a fresh install, choose a language in the local welcome tab. If you close it 
 
 | Mode | Effect |
 | --- | --- |
-| Smart Fix | Uses native paragraph direction for reading text, text-like divs and common text/search fields. Respects direct RTL and LTR declarations. Skips navigation, buttons, rich editors and code. |
+| Smart Fix | Corrects text blocks, including mixed chat replies with a misleading direction. Keeps explicit directions in ordinary prose. Skips navigation, buttons, rich editors and code. |
 | Deep Fix | Extends paragraph handling to generic containers and elements with an explicit direction. Try it on stubborn pages. It can change alignment in complex layouts. |
 | Right to left / Left to right | Sets the document direction. This can also mirror page layout. |
 | Auto direction | Sets the root to HTML `dir="auto"`. Individual paragraphs may still need Smart Fix. |
@@ -40,9 +40,11 @@ An ordinary selection lasts for the current document. **Save for this site** ask
 
 ## Mixed text regression tests
 
-Version 2.2.0 adds context to the [native paragraph rules](https://www.w3.org/TR/css-writing-modes-3/#unicode-bidi). [Unicode first-strong direction](https://unicode.org/reports/tr9/) is useful for most text. For a Latin brand followed by a clearly Arabic sentence, or the reverse case, a sample of the surrounding words can provide a better paragraph direction. Short or ambiguous lines can still be misclassified. The popup language never selects the page direction. Some numeric ranges use temporary bdi wrappers to preserve endpoint order without hidden characters.
+Version 2.3.0 uses the surrounding words to estimate base direction when the opening term is in another script. [Unicode first-strong direction](https://unicode.org/reports/tr9/) remains useful for ordinary text. In recognized chat responses, Smart can correct a conflicting visual direction while leaving the original HTML attribute intact. Deep extends this to additional blocks. A string of brand names separated by Arabic conjunctions should not flip the paragraph.
 
-Run `node tests/serve.mjs`. Open the local URL, choose Smart Fix, then run **Check text order and punctuation** and **Verify Smart context**. Switch to Deep Fix and repeat with **Verify Deep context**. Expect 52/52 and 21/21 in each mode. The page compares glyph positions with native references and exercises streaming, numeric ranges, explicit CSS, older markup, lists and an open shadow root. Test-only code is excluded from both builds.
+Short numbers, price ranges, units and model suffixes can need extra help, particularly when a single expression mixes Western, Arabic-Indic and Persian digits. The engine temporarily isolates recognized tokens using bdi and preserves their original character order. It can group whole adjacent text fragments without cloning their elements. It does not normalize spelling, transliterate digits or insert invisible marks. Unrecognized layouts, short ambiguous phrases, partial rich-text boundaries, closed components and live page rewrites can still give imperfect results.
+
+Run `node tests/serve.mjs`. Open the local URL and activate Smart Fix. Run **Check text order and punctuation**, **Verify Smart context** and **Check Smart matrix**. Then activate Deep Fix and repeat with the corresponding controls. The page buttons label the test and cannot switch the extension mode. Keep the test tab visible. Expected results per mode are 52/52, 21/21 and 295/295. The matrix compares glyph positions within one CSS pixel of independently directed references and checks logical text. See [REGRESSIONS.md](REGRESSIONS.md) for the tested scope. Test files are excluded from both builds.
 
 ## Maintenance
 

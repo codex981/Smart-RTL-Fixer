@@ -8,12 +8,57 @@ function watchParagraphs(mode, sheet, protectedSelector) {
   const inline = 'span, b, strong, i, em, mark, small, u, s, del, ins, sup, sub, abbr, cite, time, a, font, big, q';
   const styles = new Map();
   const shadows = new Set();
-  // Western ranges containing a dash can display in reverse order in RTL prose.
-  // Isolate whole expressions only, excluding phone numbers, dates and identifiers.
-  const range = /(?<![\p{L}\p{N}.,/+–—-])(?:[$€£¥₹] ?)?\d{1,12}(?:[.,]\d{1,6}){0,4} ?[–—-] ?\d{1,12}(?:[.,]\d{1,6}){0,4}(?: ?[%$€£¥₹])?(?![\p{L}\p{N}/–—-]|[.,]\d)/gu;
+  const findTokens = tokenMatcher();
+  // Chat renderers may guess dir from the first word of an answer. Correct the
+  // visual base in prose, retaining the author's attributes and inline boundaries.
+  const answer = '.font-claude-response, [data-is-streaming], [data-message-author-role], ' +
+    '[data-message-id], [data-testid="assistant-message"], [data-testid="chat-message"], ' +
+    '[role="log"], [data-testid="conversation-turn"]';
+  const claude = /(^|\.)claude\.ai$/i.test(location.hostname);
   const ranges = new Map();
   const stable = new Set();
   const fragmentOwners = new WeakMap();
+  const groups = new Set();
+
+  function ltrToken() {
+    const isolate = document.createElement('bdi');
+    isolate.dir = 'ltr';
+    // AN digits can reorder around a dash even in a plain LTR isolate. Only
+    // tokens accepted by the strict grammar receive this visual override.
+    isolate.style.setProperty('unicode-bidi', 'isolate-override', 'important');
+    isolate.style.setProperty('direction', 'ltr', 'important');
+    return isolate;
+  }
+
+  function ungroup(group) {
+    groups.delete(group);
+    if (group.parentNode) group.replaceWith(...group.childNodes);
+  }
+
+  function groupFragments(sample, pieces) {
+    // Group only whole, adjacent, passive fragments. Never clone the site's
+    // elements, split links, or move a partial formatting subtree.
+    for (const match of findTokens(sample)) {
+      const start = match.index, end = start + match[0].length;
+      const run = pieces.filter(p => p.start >= start && p.end <= end);
+      if (run.length < 2 || run[0].start !== start || run.at(-1).end !== end) continue;
+      const nodes = run.map(({node}) => {
+        const parent = node.parentElement;
+        return parent.childNodes.length === 1 && parent.matches('span,b,strong,i,em,font')
+          ? parent : node;
+      });
+      const parent = nodes[0].parentElement;
+      if (!parent || parent.closest(skip + ', a, [role=link]') ||
+          nodes.some((el, i) => el.parentNode !== parent || (i && nodes[i-1].nextSibling !== el) ||
+            el.hasAttribute?.('tabindex') || el.hasAttribute?.('role') ||
+            document.getSelection()?.containsNode(el, true))) continue;
+      const after = nodes.at(-1).nextSibling;
+      const group = ltrToken();
+      group.append(...nodes);
+      parent.insertBefore(group, after);
+      groups.add(group);
+    }
+  }
 
   function release(source, previous = null) {
     const item = ranges.get(source);
@@ -46,14 +91,13 @@ function watchParagraphs(mode, sheet, protectedSelector) {
   function isolateRanges(node) {
     if (!node.isConnected || !node.parentElement || node.parentElement.closest(skip + ', a, span[dir], strong[dir]') ||
         node.length > 768 || ranges.has(node) || document.getSelection()?.containsNode(node, true)) return;
-    const matches = Array.from(node.data.matchAll(range)).slice(0, 4);
+    const matches = findTokens(node.data);
     if (!matches.length) return;
     const parts = [];
     for (const match of matches.reverse()) {
       const after = node.splitText(match.index + match[0].length);
       const value = node.splitText(match.index);
-      const isolate = document.createElement('bdi');
-      isolate.dir = 'ltr';
+      const isolate = ltrToken();
       value.replaceWith(isolate);
       isolate.append(value);
       parts.unshift(isolate, after);
@@ -99,22 +143,27 @@ function watchParagraphs(mode, sheet, protectedSelector) {
   }
 
   function inspect(block) {
-    if (!block.isConnected || !block.style || block.closest(skip) ||
-        (mode === 'smart' && /^(rtl|ltr)$/i.test(block.getAttribute('dir')))) {
+    const declared = block.getAttribute('dir')?.toLowerCase();
+    const fixed = declared === 'rtl' || declared === 'ltr';
+    const respect = mode === 'smart' && fixed && !(block.closest(answer) ||
+      (claude && block.matches('p,li,td,th,h1,h2,h3,h4,h5,h6,blockquote,[role="paragraph"]')));
+    if (!block.isConnected || !block.style || block.closest(skip)) {
       restore(block);
       return;
     }
-    let sample = '', count = 0, lead = false, multiline = false;
-    const numeric = [];
+    let sample = '', count = 0, lead = false;
+    const pieces = [];
     // Walk only inline descendants. A page shell must not inherit a child's language.
     function collect(parent, depth) {
       for (let node = parent.firstChild; node && sample.length < 768 && ++count <= 64; node = node.nextSibling) {
         if (node.nodeType === 3) {
           const fragment = node.substringData(0, 768 - sample.length);
+          if (fragment && fragment.length === node.length) {
+            pieces.push({node, start: sample.length, end: sample.length + fragment.length});
+          }
           sample += fragment;
-          if (/\d ?[–—-] ?\d/.test(fragment)) numeric.push(node);
         } else if (node.nodeType === 1) {
-          if (node.localName === 'br') { multiline = true; return; }
+          if (node.localName === 'br') { sample += '\u2029'; continue; }
           if (!node.matches(inline) || node.matches(skip) || node.hasAttribute('dir')) {
             sample += ' ';
             continue;
@@ -127,10 +176,20 @@ function watchParagraphs(mode, sheet, protectedSelector) {
       }
     }
     collect(block, 0);
-    // Leave independent lines to native plaintext. Override only mixed paragraphs,
-    // list markers, or a conflicting legacy alignment, not every text element.
-    const result = !multiline && paragraphDirection(sample, lead);
-    if (result?.direction === 'rtl') for (const node of numeric) stable.add(node);
+    // Keep independent lines on native plaintext if their bases disagree.
+    let result = paragraphDirection(sample, lead);
+    if (sample.includes('\u2029')) {
+      const lines = sample.split('\u2029').filter(line => /\p{L}/u.test(line));
+      if (lines.some(line => (paragraphDirection(line, lead)?.direction ?? 'ltr') !== result?.direction)) result = null;
+    }
+    if ((respect ? declared : result?.direction) === 'rtl' &&
+        /[+#–—−%٪$€£¥₹٫٬\u0660-\u0669\u06f0-\u06f9-]|(?:USD|EUR|GBP|CAD|AUD) ?\d/u.test(sample)) {
+      if (pieces.length > 1) groupFragments(sample, pieces);
+      for (const piece of pieces) {
+        if (/[+#\p{Nd}]/u.test(sample.slice(piece.start, piece.end))) stable.add(piece.node);
+      }
+    }
+    if (respect) { restore(block); return; }
     const conflict = block.localName === 'li' || block.hasAttribute('align') ||
       block.hasAttribute('dir') || block.style.getPropertyPriority('direction') ||
       block.style.getPropertyPriority('text-align');
@@ -143,7 +202,9 @@ function watchParagraphs(mode, sheet, protectedSelector) {
       if (owner && (record.type === 'characterData' || record.removedNodes.length)) owner.edited = true;
       if (record.type === 'characterData') stable.delete(record.target);
       const el = record.target.nodeType === 1 ? record.target : record.target.parentElement;
+      const group = groups.size && el?.closest('bdi');
       const block = el?.closest(candidate);
+      if (group && groups.has(group)) ungroup(group);
       if (block) pending.add(block);
       if (record.type === 'attributes') {
         subtrees.add(el);
@@ -186,6 +247,7 @@ function watchParagraphs(mode, sheet, protectedSelector) {
     const deadline = performance.now() + 5;
     if (prune) {
       prune = false;
+      for (const group of groups) if (!group.isConnected || group.parentElement?.closest(skip)) ungroup(group);
       for (const node of ranges.keys()) if (!node.isConnected || node.parentElement?.closest(skip)) release(node);
       for (const el of styles.keys()) if (!el.isConnected || el.closest(skip)) restore(el);
       for (const shadow of shadows) if (!shadow.host.isConnected) removeShadow(shadow);
@@ -220,6 +282,7 @@ function watchParagraphs(mode, sheet, protectedSelector) {
   return () => {
     observer.disconnect();
     cancelAnimationFrame(frame);
+    for (const group of groups) ungroup(group);
     for (const source of ranges.keys()) release(source);
     for (const el of styles.keys()) restore(el);
     for (const shadow of shadows) removeShadow(shadow);
